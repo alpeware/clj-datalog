@@ -1,0 +1,35 @@
+;; Shared JVM/CLJS golden-vector fixture for HIVE-BIP-002 §2.1 comparator parity.
+;; Each entry is {:label ... :val ...} in STRICTLY ASCENDING expected total order.
+;; Byte values are tagged as {:bytes [u8 ...]} and materialized to byte[] (JVM) / Uint8Array (CLJS).
+[{:label "nil" :val nil}
+ {:label "bool-false" :val false}
+ {:label "bool-true" :val true}
+ {:label "num-min-safe" :val -9007199254740992}
+ {:label "num-neg-1.5" :val -1.5}
+ {:label "num-neg-zero" :val -0.0 :canonical-equal-to 0}
+ {:label "num-zero" :val 0}
+ {:label "num-one" :val 1}
+ {:label "num-1.5" :val 1.5}
+ {:label "num-max-safe" :val 9007199254740992}
+ {:label "str-empty" :val ""}
+ {:label "str-ascii-A" :val "A"}
+ {:label "str-ascii-a" :val "a"}
+ {:label "str-utf8-e000" :val "\uE000"}
+ {:label "str-utf8-grin" :val "\uD83D\uDE00"}
+ {:label "kw-plain-a" :val :a}
+ {:label "kw-ns-a" :val :a/a}
+ {:label "kw-ns-b" :val :a/b}
+ {:label "kw-ns-z" :val :z/a}
+ {:label "sym-a" :val a}
+ {:label "sym-ns" :val a/b}
+ {:label "bytes-empty" :bytes []}
+ {:label "bytes-00" :bytes [0]}
+ {:label "bytes-7f" :bytes [127]}
+ {:label "bytes-80" :bytes [128]}
+ {:label "bytes-ff" :bytes [255]}
+ {:label "vec-empty" :val []}
+ {:label "vec-pointer-tx" :val [:pointer 1 "aa"]}
+ {:label "vec-pointer-tx-2" :val [:pointer 2 "aa"]}
+ {:label "vec-stream-tx-1" :val [:stream 1 1 "aa"]}
+ {:label "vec-stream-tx-2" :val [:stream 1 2 "aa"]}
+ {:label "vec-stream-tx-3" :val [:stream 2 1 "aa"]}]
