@@ -1,13 +1,15 @@
 {:paths ["src" "resources"]
- :deps {org.clojure/clojure {:mvn/version "1.12.4"}}
+ :deps {org.clojure/clojure {:mvn/version "1.12.4"}
+        alpeware/clj-fressian {:git/url "https://github.com/alpeware/clj-fressian.git"
+                               :git/sha "017d53712b62daecfbd7283594f692ba448799dd"}}
  :aliases {:test {:extra-paths ["test"]
                   :extra-deps {org.clojure/test.check {:mvn/version "1.1.1"}}
-                  :main-opts ["-e" "(require 'clojure.test 'clj-datalog.core-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test) (let [r (clojure.test/run-tests 'clj-datalog.core-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test)] (when (pos? (+ (:fail r) (:error r))) (System/exit 1)))"]}
+                  :main-opts ["-e" "(require 'clojure.test 'clj-datalog.core-test 'clj-datalog.phase-a0-test 'clj-datalog.phase-a1-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test) (let [r (clojure.test/run-tests 'clj-datalog.core-test 'clj-datalog.phase-a0-test 'clj-datalog.phase-a1-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test)] (when (pos? (+ (:fail r) (:error r))) (System/exit 1)))"]}
            :test-cljs {:extra-paths ["test"]
                        :extra-deps {org.clojure/clojurescript {:mvn/version "1.11.132"}
                                     org.clojure/test.check {:mvn/version "1.1.1"}}
                        :main-opts ["-m" "cljs.main" "-t" "node" "-d" "target/cljs-test"
-                                   "-e" "(require '[cljs.test :as t] '[clj-datalog.core-test] '[clj-datalog.phase-b0-test] '[clj-datalog.phase-b1-test]) (defmethod t/report [:cljs.test/default :end-run-tests] [m] (when (pos? (+ (:fail m) (:error m))) (.exit js/process 1))) (t/run-tests 'clj-datalog.core-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test)"]}
+                                   "-e" "(require '[cljs.test :as t] '[clj-datalog.core-test] '[clj-datalog.phase-a0-test] '[clj-datalog.phase-a1-test] '[clj-datalog.phase-b0-test] '[clj-datalog.phase-b1-test]) (defmethod t/report [:cljs.test/default :end-run-tests] [m] (when (pos? (+ (:fail m) (:error m))) (.exit js/process 1))) (t/run-tests 'clj-datalog.core-test 'clj-datalog.phase-a0-test 'clj-datalog.phase-a1-test 'clj-datalog.phase-b0-test 'clj-datalog.phase-b1-test)"]}
            :lint {:replace-deps {clj-kondo/clj-kondo {:mvn/version "2026.01.19"}
                                  org.clojure/test.check {:mvn/version "1.1.1"}}
                   :main-opts ["-m" "clj-kondo.main" "--lint" "src" "test"]}

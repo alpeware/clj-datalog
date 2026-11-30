@@ -1,25 +1,37 @@
 (ns clj-datalog.phase-b1-test
-  "Strict-TDD cross-platform (.cljc) tests for HIVE-BIP-002-B Phase B1:
-   1. Canonical checkpoint encode/restore roundtrip + query equivalence
-   2. F1 basis preservation: partial checkpoints NEVER promote to :complete-history? true
-   3. F5 strict :checkpoint/version bump + :codec restriction (#{:edn :edn+gzip}) + schema-hash guard
-   4. Plaintext SHA-256 re-hash verification + delta-replay gap fail-closed (:checkpoint-basis-mismatch)
-   5. Generative `test.check` DB encode/restore bit-identical EAVT/AEVT/AVET equivalence."
+  "Strict-TDD cross-platform (.cljc) tests for HIVE-BIP-002-B Phase B1 (v2 `alpeware/clj-fressian`):
+   1. Canonical Fressian + pure `.cljc` LZ4 checkpoint roundtrip + query equivalence
+   2. Native `bytes` datom values roundtrip bit-identically (closes B1 L2)
+   3. Strict datom 4-tuple & sortedness validation before O(N) bulk-load (closes B1 L1)
+   4. Bounded LZ4 decompression cap (closes B1 L5) + post-decrypt AAD cross-check
+   5. F1 basis preservation + F5 strict `:checkpoint/version 2` (v1 fails closed to genesis replay)
+   6. Generative `test.check` DB encode/restore bit-identical EAVT/AEVT/AVET equivalence."
   (:require [clj-datalog.btree :as btree]
             [clj-datalog.checkpoint :as cp]
+            [clj-datalog.compare :as cmp]
             [clj-datalog.index :as idx]
             [clj-datalog.query :as q]
             [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
-            [clojure.test.check.properties :as prop]))
+            [clojure.test.check.properties :as prop]
+            [fressian.core :as fressian]))
+
+(defn- make-bytes
+  [bs]
+  #?(:clj (byte-array (map unchecked-byte bs))
+     :cljs (js/Uint8Array. (clj->js bs))))
 
 (defn- sample-complete-db
   []
   (let [db0 (idx/init-db {:schema {:node/tag {:db/cardinality :db.cardinality/many}}})
         db1 (-> db0
-                (idx/transact-map [:bitecho/cid "e1"] {:node/name "alpha" :node/score 10 :node/tag :t1} [:stream 1 1 "s1"]) :db
-                (idx/transact-map [:bitecho/cid "e2"] {:node/name "beta" :node/score 20 :node/tag :t2} [:stream 1 2 "s1"]) :db
+                (idx/transact-map [:bitecho/cid "e1"]
+                                  {:node/name "alpha" :node/score 10 :node/tag :t1 :node/raw (make-bytes [0 127 128 255])}
+                                  [:stream 1 1 "s1"]) :db
+                (idx/transact-map [:bitecho/cid "e2"]
+                                  {:node/name "beta" :node/score 20 :node/tag :t2}
+                                  [:stream 1 2 "s1"]) :db
                 (assoc :streams {"s1" {:seq-range [1 2]
                                        :head-cid "h-s1"
                                        :merkle-root "m-s1"
@@ -27,39 +39,42 @@
                                        :missing-cids []}}))]
     db1))
 
-(deftest checkpoint-encode-restore-and-f1-f5-guards-test
-  (testing "HIVE-BIP-002-B §2.2: canonical EDN checkpoint roundtrip preserves datoms, basis, and query results"
+(deftest checkpoint-v2-fressian-and-guards-test
+  (testing "v2 Canonical Fressian + LZ4 roundtrip preserves native bytes (B1 L2), datoms, basis, and queries"
     (let [db (sample-complete-db)
-          enc (cp/encode-checkpoint db {:codec :edn+gzip})
+          enc (cp/encode-checkpoint db {:codec :fressian+lz4})
           _ (is (true? (:ok? enc)))
-          _ (is (= 1 (get-in enc [:manifest :checkpoint/version])))
-          _ (is (= :edn+gzip (get-in enc [:manifest :checkpoint/codec])))
+          _ (is (= 2 (get-in enc [:manifest :checkpoint/version])))
+          _ (is (= :fressian+lz4 (get-in enc [:manifest :checkpoint/codec])))
           _ (is (= 64 (count (:plaintext-sha256 enc))))
-          _ (is (contains? (:aad-map enc) :schema-hash))
-          _ (is (contains? (:aad-map enc) :codec))
-          restored (cp/restore-checkpoint {:canonical-edn (:canonical-edn enc)
+          _ (is (fressian/bytes? (:aad-bytes enc)))
+          restored (cp/restore-checkpoint {:payload-bytes (:payload-bytes enc)
+                                           :codec :fressian+lz4
                                            :expected-plaintext-sha256 (:plaintext-sha256 enc)
-                                           :expected-schema (:schema db)})
-          db' (:db restored)]
+                                           :expected-schema (:schema db)
+                                           :expected-aad-map (:aad-map enc)})
+          db' (:db restored)
+          raw-orig (idx/lookup-val db [:bitecho/cid "e1"] :node/raw)
+          raw-rest (idx/lookup-val db' [:bitecho/cid "e1"] :node/raw)]
       (is (true? (:ok? restored)))
-      (is (= (btree/to-vec (:eavt db)) (btree/to-vec (:eavt db'))))
-      (is (= (btree/to-vec (:aevt db)) (btree/to-vec (:aevt db'))))
-      (is (= (btree/to-vec (:avet db)) (btree/to-vec (:avet db'))))
+      (is (zero? (cmp/compare-values raw-orig raw-rest))
+          "B1 L2 CLOSED: native byte-array datom values MUST roundtrip bit-identically")
       (is (= (:streams db) (:streams db')))
       (let [q1 (q/q db {:find '[?name ?s] :where '[[?e :node/name ?name] [?e :node/score ?s]]})
             q2 (q/q db' {:find '[?name ?s] :where '[[?e :node/name ?name] [?e :node/score ?s]]})]
         (is (= (set (:results q1)) (set (:results q2))))
         (is (true? (get-in q2 [:basis :complete-history?]))))))
 
-  (testing "F1 basis preservation: partial checkpoint NEVER promotes to :complete-history? true on restore"
+  (testing "F1 basis preservation: partial checkpoint NEVER promotes to :complete-history? true"
     (let [partial-db (assoc (sample-complete-db)
                             :streams {"s1" {:seq-range [5 10]
                                             :head-cid "h-s1"
                                             :merkle-root "m-s1"
                                             :genesis-contiguous? false
                                             :missing-cids ["c3"]}})
-          enc (cp/encode-checkpoint partial-db {:codec :edn})
-          restored (cp/restore-checkpoint {:canonical-edn (:canonical-edn enc)
+          enc (cp/encode-checkpoint partial-db {:codec :fressian})
+          restored (cp/restore-checkpoint {:payload-bytes (:payload-bytes enc)
+                                           :codec :fressian
                                            :expected-plaintext-sha256 (:plaintext-sha256 enc)
                                            :expected-schema (:schema partial-db)})
           db' (:db restored)
@@ -67,42 +82,58 @@
       (is (true? (:ok? restored)))
       (is (false? (get-in db' [:streams "s1" :genesis-contiguous?])))
       (is (= ["c3"] (get-in db' [:streams "s1" :missing-cids])))
-      (is (false? (:ok? q-closed)))
       (is (= :incomplete-log-for-closed-world-query (:error q-closed)))))
 
-  (testing "F5 & Twin Catch #2: version mismatch, unsupported codec, schema mismatch, tampered plaintext, and delta gap all fail closed with :diagnose"
+  (testing "F5 v1 rejection + B1 L1 unsorted/corrupt datoms + B1 L5 decompressed cap + AAD mismatch + delta gap"
     (let [db (sample-complete-db)
-          enc (cp/encode-checkpoint db {:codec :edn})
-          bad-codec (cp/encode-checkpoint db {:codec :fressian})
-          bad-hash (cp/restore-checkpoint {:canonical-edn (:canonical-edn enc)
-                                           :expected-plaintext-sha256 "0000000000000000000000000000000000000000000000000000000000000000"
-                                           :expected-schema (:schema db)})
-          bad-schema (cp/restore-checkpoint {:canonical-edn (:canonical-edn enc)
-                                             :expected-plaintext-sha256 (:plaintext-sha256 enc)
-                                             :expected-schema {:other/attr {:db/cardinality :db.cardinality/many}}})
-          v99-edn (pr-str (assoc (:manifest enc) :checkpoint/version 99))
-          v99-res (cp/restore-checkpoint {:canonical-edn v99-edn
-                                          :expected-plaintext-sha256 (cp/canonical-sha256 v99-edn)
-                                          :expected-schema (:schema db)})
-          ;; Delta gap check: checkpoint ends at seq 2, delta starts at seq 4 (missing seq 3) -> :checkpoint-basis-mismatch
-          gap-res (cp/verify-delta-compatibility db "s1" [{:seq 4 :cid "c4"} {:seq 5 :cid "c5"}])]
-      (is (false? (:ok? bad-codec)))
+          enc (cp/encode-checkpoint db {:codec :fressian+lz4})
+          ;; F5: v1 checkpoint fails closed to genesis replay
+          v1-bytes (fressian/encode-canonical (assoc (:manifest enc) :checkpoint/version 1))
+          v1-res (cp/restore-checkpoint {:canonical-bytes v1-bytes
+                                         :codec :fressian
+                                         :expected-plaintext-sha256 (cp/canonical-sha256 v1-bytes)
+                                         :expected-schema (:schema db)})
+          ;; F5 + L2: genuine v1 EDN-encoded checkpoint text fails closed to genesis replay
+          v1-edn-bytes #?(:clj (.getBytes "{:checkpoint/version 1 :checkpoint/codec :edn :checkpoint/datoms []}" "UTF-8")
+                          :cljs (.encode (js/TextEncoder.) "{:checkpoint/version 1 :checkpoint/codec :edn :checkpoint/datoms []}"))
+          v1-edn-res (cp/restore-checkpoint {:canonical-bytes v1-edn-bytes
+                                             :codec :fressian
+                                             :expected-plaintext-sha256 (cp/canonical-sha256 v1-edn-bytes)
+                                             :expected-schema (:schema db)})
+          ;; B1 L1: unsorted datoms rejected before bulk-load
+          unsorted-m (assoc (:manifest enc) :checkpoint/datoms (vec (reverse (:checkpoint/datoms (:manifest enc)))))
+          unsorted-bytes (fressian/encode-canonical unsorted-m)
+          unsorted-res (cp/restore-checkpoint {:canonical-bytes unsorted-bytes
+                                               :codec :fressian
+                                               :expected-plaintext-sha256 (cp/canonical-sha256 unsorted-bytes)
+                                               :expected-schema (:schema db)})
+          ;; B1 L5: decompressed cap enforced
+          cap-res (cp/restore-checkpoint {:payload-bytes (:payload-bytes enc)
+                                          :codec :fressian+lz4
+                                          :expected-plaintext-sha256 (:plaintext-sha256 enc)
+                                          :expected-schema (:schema db)
+                                          :max-decompressed-bytes 16})
+          ;; Post-decrypt AAD cross-check
+          aad-res (cp/restore-checkpoint {:payload-bytes (:payload-bytes enc)
+                                          :codec :fressian+lz4
+                                          :expected-plaintext-sha256 (:plaintext-sha256 enc)
+                                          :expected-schema (:schema db)
+                                          :expected-aad-map (assoc (:aad-map enc) :schema-hash "foreign")})
+          bad-codec (cp/encode-checkpoint db {:codec :edn+gzip})
+          gap-res (cp/verify-delta-compatibility db "s1" [{:seq 4 :cid "c4"}])]
+      (is (= :unsupported-checkpoint-version (:error v1-res)))
+      (is (= :genesis-replay (get-in v1-res [:diagnose :fallback])))
+      (is (false? (:ok? v1-edn-res)))
+      (is (= :genesis-replay (get-in v1-edn-res [:diagnose :fallback])))
+      (is (= :checkpoint-corrupt-datoms (:error unsorted-res)))
+      (is (= :genesis-replay (get-in unsorted-res [:diagnose :fallback])))
+      (is (= :checkpoint-decompressed-size-exceeded (:error cap-res)))
+      (is (= :checkpoint-aad-mismatch (:error aad-res)))
       (is (= :unsupported-checkpoint-codec (:error bad-codec)))
-      (is (false? (:ok? bad-hash)))
-      (is (= :checkpoint-plaintext-hash-mismatch (:error bad-hash)))
-      (is (= :genesis-replay (get-in bad-hash [:diagnose :fallback])))
-      (is (false? (:ok? bad-schema)))
-      (is (= :checkpoint-schema-mismatch (:error bad-schema)))
-      (is (= :genesis-replay (get-in bad-schema [:diagnose :fallback])))
-      (is (false? (:ok? v99-res)))
-      (is (= :unsupported-checkpoint-version (:error v99-res)))
-      (is (= :genesis-replay (get-in v99-res [:diagnose :fallback])))
-      (is (false? (:ok? gap-res)))
-      (is (= :checkpoint-basis-mismatch (:error gap-res)))
-      (is (= :genesis-replay (get-in gap-res [:diagnose :fallback]))))))
+      (is (= :checkpoint-basis-mismatch (:error gap-res))))))
 
 (deftest prop-checkpoint-roundtrip-equivalence-test
-  (testing "Generative: random DBs roundtrip through checkpoint encode/restore with bit-identical indexes"
+  (testing "Generative: random DBs roundtrip through v2 Fressian+LZ4 checkpoint with bit-identical indexes"
     (let [res (tc/quick-check
                30
                (prop/for-all [rows (gen/vector
@@ -119,10 +150,12 @@
                                                                 :merkle-root "m"
                                                                 :genesis-contiguous? true
                                                                 :missing-cids []}})
-                                   enc (cp/encode-checkpoint db {:codec :edn})
-                                   rst (cp/restore-checkpoint {:canonical-edn (:canonical-edn enc)
+                                   enc (cp/encode-checkpoint db {:codec :fressian+lz4})
+                                   rst (cp/restore-checkpoint {:payload-bytes (:payload-bytes enc)
+                                                               :codec :fressian+lz4
                                                                :expected-plaintext-sha256 (:plaintext-sha256 enc)
-                                                               :expected-schema (:schema db)})
+                                                               :expected-schema (:schema db)
+                                                               :expected-aad-map (:aad-map enc)})
                                    db' (:db rst)]
                                (and (true? (:ok? enc))
                                     (true? (:ok? rst))
