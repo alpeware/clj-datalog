@@ -1,4 +1,4 @@
-(ns clj-datalog.phase-b1-test
+(ns datalog.phase-b1-test
   "Strict-TDD cross-platform (.cljc) tests for HIVE-BIP-002-B Phase B1 (v2 `alpeware/clj-fressian`):
    1. Canonical Fressian + pure `.cljc` LZ4 checkpoint roundtrip + query equivalence
    2. Native `bytes` datom values roundtrip bit-identically (closes B1 L2)
@@ -6,15 +6,15 @@
    4. Bounded LZ4 decompression cap (closes B1 L5) + post-decrypt AAD cross-check
    5. F1 basis preservation + F5 strict `:checkpoint/version 2` (v1 fails closed to genesis replay)
    6. Generative `test.check` DB encode/restore bit-identical EAVT/AEVT/AVET equivalence."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.checkpoint :as cp]
-            [clj-datalog.compare :as cmp]
-            [clj-datalog.index :as idx]
-            [clj-datalog.query :as q]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
+            [datalog.btree :as btree]
+            [datalog.checkpoint :as cp]
+            [datalog.compare :as cmp]
+            [datalog.index :as idx]
+            [datalog.query :as q]
             [fressian.core :as fressian]))
 
 (defn- make-bytes

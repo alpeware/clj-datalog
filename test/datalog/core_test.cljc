@@ -1,19 +1,19 @@
-(ns clj-datalog.core-test
+(ns datalog.core-test
   "Standalone zero-dependency `.cljc` test suite for `alpeware/clj-datalog` core:
    comparator, FIPS 180-4 SHA-256, B-tree, covering indexes, storage RFC 6962 verifier,
    query planner/evaluator/budgets/partial-log guard, and `:shell/datalog` lifecycle reducer."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.compare :as cmp]
-            [clj-datalog.index :as idx]
-            [clj-datalog.query :as q]
-            [clj-datalog.shell :as sh]
-            [clj-datalog.storage :as storage]
-            #?(:clj [clojure.edn :as edn])
+  (:require #?(:clj [clojure.edn :as edn])
             #?(:clj [clojure.java.io :as io])
             [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
-            [clojure.test.check.properties :as prop]))
+            [clojure.test.check.properties :as prop]
+            [datalog.btree :as btree]
+            [datalog.compare :as cmp]
+            [datalog.index :as idx]
+            [datalog.query :as q]
+            [datalog.shell :as sh]
+            [datalog.storage :as storage]))
 
 (defn- make-bytes
   [bs]
@@ -33,7 +33,7 @@
     (is (= (storage/sha256-hex (make-bytes [0x00 0x61 0x62 0x63]))
            (storage/compute-rfc6962-root ["abc"])))
     #?(:clj
-       (let [fixture (edn/read-string (slurp (io/resource "clj_datalog/comparator_golden_vectors.edn")))]
+       (let [fixture (edn/read-string (slurp (io/resource "datalog/comparator_golden_vectors.edn")))]
          (is (some #(= "num-neg-zero" (:label %)) fixture))))))
 
 (deftest prop-btree-and-bulk-load-equivalence-test

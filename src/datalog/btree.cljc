@@ -1,4 +1,4 @@
-(ns clj-datalog.btree
+(ns datalog.btree
   "Pure Sans-IO `.cljc` Persistent B-Tree Sorted Set (Branching Factor 32,
    max 63 keys/node) for `clj-datalog` covering indexes (`HIVE-BIP-002` §2.1).
 

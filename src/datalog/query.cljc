@@ -1,14 +1,14 @@
-(ns clj-datalog.query
+(ns datalog.query
   "Pure Sans-IO `.cljc` Datalog Query Planner, Evaluator, Pull API, Single-Stream
    `as-of`/`since`, Pure Budgets & Fail-Closed Partial-Log Guard (`HIVE-BIP-002` §3).
 
    Zero wall-clock or I/O calls inside core: `:timeout-ms` and `:elapsed-ms` are
    derived strictly from shell-injected `:now-ms-fn` deltas."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.compare :as cmp]
-            [clj-datalog.index :as idx]
-            [clj-datalog.rules :as rules]
-            [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [datalog.btree :as btree]
+            [datalog.compare :as cmp]
+            [datalog.index :as idx]
+            [datalog.rules :as rules]))
 
 (def ^:const DEFAULT-MAX-STEPS
   "Default deterministic planner/join step cap."

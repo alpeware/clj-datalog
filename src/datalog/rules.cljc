@@ -1,4 +1,4 @@
-(ns clj-datalog.rules
+(ns datalog.rules
   "Pure Sans-IO `.cljc` Stratified Recursive Rules & Semi-Naive Fixpoint Engine
    (`HIVE-BIP-002-B` §2.1).
 

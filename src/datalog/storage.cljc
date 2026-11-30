@@ -1,4 +1,4 @@
-(ns clj-datalog.storage
+(ns datalog.storage
   "Pure Sans-IO `.cljc` Minimal 3-Method Storage Port (`ILogStorage`),
    `InMemoryLogStorage` Adapter, and Core-Verified Genesis-Contiguous RFC 6962
    Basis Verification (`HIVE-BIP-002` §§1.3 & 3.3).

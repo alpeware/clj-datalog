@@ -1,17 +1,17 @@
-(ns clj-datalog.phase-b0-test
+(ns datalog.phase-b0-test
   "Strict-TDD cross-platform (.cljc) tests for HIVE-BIP-002-B Phase B0:
    1. Stratified recursive rules & fail-closed unstratifiable cycle rejection
    2. Generative `test.check` semi-naive transitive closure vs BFS/DFS graph oracle (cyclic & acyclic)
    3. Mutually recursive rules + stratified negation (Rolodex transitive trust with revocation)
    4. Hard deterministic budgets (:max-fixpoint-iterations 1024, :max-derived-tuples) & F2 :partial-result? loudness
    5. 167-turn linear ancestry stop-rule test + Axiom seq 833 LOW (recursive nested not/not-join validation)."
-  (:require [clj-datalog.index :as idx]
-            [clj-datalog.query :as q]
-            [clj-datalog.rules :as rules]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
-            [clojure.test.check.properties :as prop]))
+            [clojure.test.check.properties :as prop]
+            [datalog.index :as idx]
+            [datalog.query :as q]
+            [datalog.rules :as rules]))
 
 (defn- build-graph-db
   [edges]

@@ -1,4 +1,4 @@
-(ns clj-datalog.index
+(ns datalog.index
   "Pure Sans-IO `.cljc` Covering B-Tree Indexes (`EAVT`, `AEVT`, `AVET`) for `clj-datalog`
    (`HIVE-BIP-002` §§1–2).
 
@@ -7,8 +7,8 @@
    - Reserved `:bitecho/*` attribute guard (`:reserved-attr-rejected`)
    - BIP-028 true-copy byte hygiene & DB-level `:max-datoms` / `:max-index-bytes-est` caps
    - Deterministic LWW tie-breaking on tagged causal `tx` for `:db.cardinality/one`."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.compare :as cmp]))
+  (:require [datalog.btree :as btree]
+            [datalog.compare :as cmp]))
 
 (def ^:const DEFAULT-MAX-DATOMS
   "Default DB-level live datom cap (`HIVE-BIP-002` §2.2)."

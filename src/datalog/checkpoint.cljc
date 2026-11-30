@@ -1,4 +1,4 @@
-(ns clj-datalog.checkpoint
+(ns datalog.checkpoint
   "Pure Sans-IO `.cljc` E2EE Index Checkpoint Codec & Basis Verifier (`HIVE-BIP-002-B` §2.2, v2).
 
    Uses `alpeware/clj-fressian` for total, type-aware deterministic canonical binary
@@ -12,9 +12,9 @@
    - Plaintext SHA-256 computed over uncompressed canonical Fressian bytes and re-verified on decode
    - Strict `F1` basis preservation: partial checkpoints NEVER promote to `:complete-history? true`
    - Optional post-decrypt `expected-aad-map` cross-check."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.index :as idx]
-            [clj-datalog.storage :as storage]
+  (:require [datalog.btree :as btree]
+            [datalog.index :as idx]
+            [datalog.storage :as storage]
             [fressian.core :as fressian]
             [fressian.lz4 :as lz4]))
 

@@ -1,19 +1,19 @@
-(ns clj-datalog.phase-a0-test
+(ns datalog.phase-a0-test
   "Strict-TDD cross-platform (.cljc) tests for Phase A0 core invariants (ported to standalone `alpeware/clj-datalog`, B3 L1):
    1. Canonical numeric projection & bit-identical JVM/CLJS total comparator (golden vectors + test.check)
    2. Pure persistent B-tree sorted set (branching factor 32) oracle equivalence
    3. Covering EAVT/AEVT/AVET indexes, LWW :db.cardinality/one, reserved :bitecho/* guard, DB & UTF-8/depth/blob bounds
    4. FIPS 180-4 SHA-256 known-answer vectors + RFC 6962 single-leaf root."
-  (:require [clj-datalog.btree :as btree]
-            [clj-datalog.compare :as cmp]
-            [clj-datalog.index :as idx]
-            [clj-datalog.storage :as storage]
-            #?(:clj [clojure.edn :as edn])
+  (:require #?(:clj [clojure.edn :as edn])
             #?(:clj [clojure.java.io :as io])
             [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
-            [clojure.test.check.properties :as prop]))
+            [clojure.test.check.properties :as prop]
+            [datalog.btree :as btree]
+            [datalog.compare :as cmp]
+            [datalog.index :as idx]
+            [datalog.storage :as storage]))
 
 (defn- make-bytes
   [bs]
@@ -41,7 +41,7 @@
       (doseq [i (range (dec (count golden-ordered-values)))]
         (is (neg? (cmp/compare-values (nth sorted i) (nth sorted (inc i)))))))
     #?(:clj
-       (let [fixture (edn/read-string (slurp (io/resource "clj_datalog/comparator_golden_vectors.edn")))
+       (let [fixture (edn/read-string (slurp (io/resource "datalog/comparator_golden_vectors.edn")))
              strict-vals (->> fixture
                               (remove :canonical-equal-to)
                               (mapv #(if (contains? % :bytes) (make-bytes (:bytes %)) (:val %))))]

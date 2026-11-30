@@ -1,4 +1,4 @@
-(ns clj-datalog.compare
+(ns datalog.compare
   "Pure Sans-IO `.cljc` Canonical Value Normalization & Bit-Identical Cross-Runtime
    Total Comparator (`HIVE-BIP-002` §2.1).
 

@@ -1,17 +1,17 @@
-(ns clj-datalog.phase-a1-test
+(ns datalog.phase-a1-test
   "Strict-TDD cross-platform (.cljc) tests for Phase A1 core invariants (ported to standalone `alpeware/clj-datalog`, B3 L1):
    1. ILogStorage + RFC 6962 genesis-contiguous basis verification
    2. Query engine: joins, :in, predicates, aggregates, not/not-join, pull, single-stream as-of/since
    3. Hard budgets (:max-steps, :max-datoms-scanned, :timeout-ms) & fail-closed partial-log guard
    4. Generative `test.check` join oracle & `:shell/datalog` stale-generation lifecycle."
-  (:require [clj-datalog.index :as idx]
-            [clj-datalog.query :as q]
-            [clj-datalog.shell :as sh]
-            [clj-datalog.storage :as storage]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
-            [clojure.test.check.properties :as prop]))
+            [clojure.test.check.properties :as prop]
+            [datalog.index :as idx]
+            [datalog.query :as q]
+            [datalog.shell :as sh]
+            [datalog.storage :as storage]))
 
 (defn- sample-db
   []

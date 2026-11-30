@@ -1,11 +1,11 @@
-(ns clj-datalog.shell
+(ns datalog.shell
   "Pure Sans-IO Single-Authority Generation-Tagged `:shell/datalog` Lifecycle Reducer
    (`HIVE-BIP-002` §2.2, `AGENTS.md` Rules 4 & 5).
 
    All side effects (`:fetch-range`, `:emit`, `:diagnose`) are returned as data
    and executed strictly outside `swap!`. Stale callbacks (`gen < current`) are
    ignored with a counted `:diagnose` effect."
-  (:require [clj-datalog.index :as idx]))
+  (:require [datalog.index :as idx]))
 
 (defn init-shell-state
   "Initializes a single-authority generation-tagged `:shell/datalog` state map."
