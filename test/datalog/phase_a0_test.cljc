@@ -112,3 +112,42 @@
       (is (= :projection-blob-rejected (:error (first (:rejected (idx/transact-map (idx/init-db {}) [:bitecho/cid "e1"] huge-map [:stream 1 1 "s"]))))))
       (is (= "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" (storage/sha256-hex "")))
       (is (= "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" (storage/sha256-hex "abc"))))))
+
+(deftest btree-height-ge3-delete-and-pop-min-no-key-loss-test
+  (testing "BIP-034 Twin Catch: height >= 3 B-tree (3,000 keys) deletes preserve exact sorted key set and count with zero key loss or IndexOutOfBounds"
+    (let [n 3000
+          t0 (reduce (fn [t i] (btree/insert t i cmp/compare-values))
+                     (btree/empty-tree)
+                     (range n))
+          ;; Delete a mix of internal pivots, leftmost keys, and contiguous ranges
+          to-delete (concat (range 0 600)
+                            (range 1000 1600 2)
+                            (range 2400 3000))
+          del-set (set to-delete)
+          t1 (reduce (fn [t i] (btree/remove-key t i cmp/compare-values))
+                     t0
+                     to-delete)
+          expected (vec (remove del-set (range n)))]
+      (is (= (count expected) (btree/tree-count t1)))
+      (is (= expected (btree/to-vec t1)))
+      ;; Delete ALL remaining keys down to empty tree
+      (let [t2 (reduce (fn [t i] (btree/remove-key t i cmp/compare-values))
+                       t1
+                       expected)]
+        (is (= 0 (btree/tree-count t2)))
+        (is (= [] (btree/to-vec t2)))))))
+
+(deftest retract-entity-conserves-value-bytes-est-test
+  (testing "BIP-034 Twin Catch: idx/retract-entity decrements :value-bytes-est symmetrically across repeated upsert/retract cycles"
+    (let [db0 (idx/init-db {})
+          db-final (reduce (fn [db i]
+                             (let [e [:pointer/key ["global" "plans/a.md"]]
+                                   db1 (:db (idx/transact-map db e {:pointer/path "plans/a.md"
+                                                                    :pointer/seq i
+                                                                    :pointer/target-cid (str "cid-" i)}
+                                                              [:tx i]))]
+                               (idx/retract-entity db1 e)))
+                           db0
+                           (range 100))]
+      (is (= 0 (idx/datom-count db-final)))
+      (is (= 0 (:value-bytes-est db-final))))))

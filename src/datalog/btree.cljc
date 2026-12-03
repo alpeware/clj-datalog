@@ -153,18 +153,29 @@
        :count new-count})))
 
 (defn- pop-min-node
+  "Removes and returns `[min-k new-node]` from `node`, or `[nil node]` if `node`
+   is completely empty. Never drops unrelated live pivot keys."
   [node]
   (if (:leaf? node)
     (let [ks (:keys node)]
-      [(first ks) {:leaf? true :keys (subvec ks 1)}])
+      (if (empty? ks)
+        [nil node]
+        [(first ks) {:leaf? true :keys (subvec ks 1)}]))
     (let [cs (:children node)
+          ks (:keys node)
           [min-k new-c0] (pop-min-node (first cs))]
-      (if (and (:leaf? new-c0) (empty? (:keys new-c0)))
-        (let [ks (:keys node)]
-          (if (empty? ks)
-            [min-k new-c0]
-            [min-k {:leaf? false :keys (subvec ks 1) :children (subvec cs 1)}]))
-        [min-k (assoc node :children (assoc cs 0 new-c0))]))))
+      (if (some? min-k)
+        [min-k (assoc node :children (assoc cs 0 new-c0))]
+        ;; Leftmost child subtree was completely empty:
+        ;; `(first ks)` is the minimum key of this internal node.
+        (if (seq ks)
+          (let [next-node (if (= 1 (count ks))
+                            (second cs)
+                            {:leaf? false
+                             :keys (subvec ks 1)
+                             :children (subvec cs 1)})]
+            [(first ks) next-node])
+          [nil {:leaf? true :keys []}])))))
 
 (defn- remove-node
   "Returns `[new-node removed?]`."
@@ -177,18 +188,18 @@
         [{:leaf? true :keys (vec-remove ks idx)} true])
       (let [cs (:children node)]
         (if found?
-          (let [right-child (nth cs (inc idx))]
-            (if (and (:leaf? right-child) (empty? (:keys right-child)))
+          (let [right-child (nth cs (inc idx))
+                [succ new-right] (pop-min-node right-child)]
+            (if (nil? succ)
               (let [ks' (vec-remove ks idx)
                     cs' (vec-remove cs (inc idx))]
                 (if (empty? ks')
                   [(first cs') true]
                   [{:leaf? false :keys ks' :children cs'} true]))
-              (let [[succ new-right] (pop-min-node right-child)]
-                [{:leaf? false
-                  :keys (assoc ks idx succ)
-                  :children (assoc cs (inc idx) new-right)}
-                 true])))
+              [{:leaf? false
+                :keys (assoc ks idx succ)
+                :children (assoc cs (inc idx) new-right)}
+               true]))
           (let [[new-child removed?] (remove-node (nth cs idx) k cmp-fn)]
             (if-not removed?
               [node false]

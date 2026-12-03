@@ -162,6 +162,18 @@
   (when-let [d (first (eavt-lookup db e a))]
     (nth d 2)))
 
+(defn retract-entity
+  "Purely removes all live datoms for entity `e` from EAVT, AEVT, and AVET,
+   decrementing `:value-bytes-est` symmetrically."
+  [db e]
+  (let [datoms (btree/range-slice (:eavt db)
+                                  [e MIN-SENTINEL MIN-SENTINEL MIN-SENTINEL]
+                                  [e MAX-SENTINEL MAX-SENTINEL MAX-SENTINEL]
+                                  compare-eavt)]
+    (if (empty? datoms)
+      db
+      (reduce remove-datom-raw db datoms))))
+
 (defn db-memory-attribution
   "Returns BIP-028 memory attribution for a `clj-datalog` database."
   [db]
