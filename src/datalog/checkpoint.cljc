@@ -13,6 +13,7 @@
    - Strict `F1` basis preservation: partial checkpoints NEVER promote to `:complete-history? true`
    - Optional post-decrypt `expected-aad-map` cross-check."
   (:require [datalog.btree :as btree]
+            [datalog.compare :as cmp]
             [datalog.index :as idx]
             [datalog.storage :as storage]
             [fressian.core :as fressian]
@@ -50,7 +51,7 @@
    and Merkle roots."
   [manifest]
   (let [streams (or (:checkpoint/streams manifest) {})
-        stream-ids (vec (sort (keys streams)))]
+        stream-ids (vec (sort cmp/compare-values (keys streams)))]
     {:version (:checkpoint/version manifest)
      :codec (:checkpoint/codec manifest)
      :schema-hash (:checkpoint/schema-hash manifest)

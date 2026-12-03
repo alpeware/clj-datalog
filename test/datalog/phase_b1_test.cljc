@@ -164,3 +164,30 @@
                                     (= (btree/to-vec (:avet db)) (btree/to-vec (:avet db')))
                                     (= (:streams db) (:streams db'))))))]
       (is (:pass? res) (pr-str res)))))
+
+(deftest prop-build-aad-map-heterogeneous-stream-ids-test
+  (testing "Generative (BIP-034 Phase 0): build-aad-map sorts heterogeneous stream IDs via total-order compare-values without ClassCastException/CompareError"
+    (let [stream-id-gen (gen/one-of [gen/string-alphanumeric
+                                     gen/keyword
+                                     gen/small-integer
+                                     (gen/tuple gen/string-alphanumeric gen/string-alphanumeric)])
+          res (tc/quick-check
+               50
+               (prop/for-all [ids (gen/vector-distinct stream-id-gen {:min-elements 2 :max-elements 8})]
+                             (let [streams (into {}
+                                                 (map-indexed
+                                                  (fn [i sid]
+                                                    [sid {:seq-range [1 (inc i)]
+                                                          :merkle-root (str "m-" i)}])
+                                                  ids))
+                                   aad (cp/build-aad-map {:checkpoint/version cp/CHECKPOINT-VERSION
+                                                          :checkpoint/codec :fressian+lz4
+                                                          :checkpoint/schema-hash "abc"
+                                                          :checkpoint/streams streams})
+                                   expected-ids (vec (sort cmp/compare-values ids))]
+                               (and (= expected-ids (:stream-ids aad))
+                                    (= (mapv #(get-in streams [% :seq-range]) expected-ids)
+                                       (:seq-ranges aad))
+                                    (= (mapv #(get-in streams [% :merkle-root]) expected-ids)
+                                       (:merkle-roots aad))))))]
+      (is (:pass? res) (pr-str res)))))
